@@ -92,6 +92,7 @@ dependencies = [
  "regex",
  "serde_json",
  "tempfile",
+ "thiserror",
 ]
 
 [[package]]

@@ -4,6 +4,7 @@
 //! Call [`check`] from your own polyhook hook. The `finished-line` binary is a
 //! ready hook that does only this.
 
+mod error;
 mod marker;
 mod transcript;
 
@@ -15,6 +16,8 @@ use regex::Regex;
 
 use transcript::Turn;
 
+pub use error::Error;
+
 /// A reply shorter than this, after a turn that changed nothing, is a status
 /// or waiting message.
 const MIN_LINES: usize = 4;
@@ -24,6 +27,7 @@ static STATUS_LINE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 const MESSAGE: &str = "\
+finished-line blocked this stop: the reply has no Finished line.
 End the reply with a Finished line that starts with its status emoji:
 '✅ Finished: <one line naming what was delivered>', or
 '❌ Finished: NO, <what remains>', or
@@ -42,13 +46,14 @@ When the remaining work waits only on a subagent, watcher, other session or date
 ///
 /// # Errors
 ///
-/// When the state folder cannot be used. Let the agent stop then.
-pub fn check(event: &HookEvent) -> Result<Option<HookResponse>, String> {
+/// When the state folder or the transcript cannot be used. Let the agent stop
+/// then.
+pub fn check(event: &HookEvent) -> Result<Option<HookResponse>, Error> {
     if event.event != HookEventEvent::TurnStop || env_is("FINISHED_LINE_OFF", "1") {
         return Ok(None);
     }
     let marker = marker::path(&event.session_id)?;
-    if marker::take(&marker)? || !misses_line(event) {
+    if marker::take(&marker)? || !misses_line(event)? {
         return Ok(None);
     }
     marker::put(&marker)?;
@@ -59,17 +64,14 @@ fn env_is(name: &str, value: &str) -> bool {
     std::env::var(name).is_ok_and(|v| v == value)
 }
 
-fn misses_line(event: &HookEvent) -> bool {
+fn misses_line(event: &HookEvent) -> Result<bool, Error> {
     let (Some(path), Some(reply)) = (&event.transcript_path, &event.reply) else {
-        return false;
+        return Ok(false);
     };
-    // An unreadable transcript is no reason to hold the agent.
-    let Ok(turn) = Turn::read(Path::new(path)) else {
-        return false;
-    };
+    let turn = Turn::read(Path::new(path))?;
     if env_is("CLAUDE_CODE_SESSION_ATTENDED", "0") && !turn.human {
-        return false;
+        return Ok(false);
     }
     let short = reply.lines().filter(|l| !l.trim().is_empty()).count() < MIN_LINES;
-    turn.did_work && (turn.changed || !short) && !STATUS_LINE.is_match(reply)
+    Ok(turn.did_work && (turn.changed || !short) && !STATUS_LINE.is_match(reply))
 }

@@ -67,3 +67,35 @@ fn passes_turns_it_does_not_gate() {
     assert!(!blocks(&state, &routine, "done", &unattended));
     assert!(blocks(&state, EDIT, "done", &unattended));
 }
+
+#[test]
+fn keeps_the_turn_over_a_meta_entry() {
+    let state = TempDir::new().unwrap();
+    let meta = r#"{"type":"user","isMeta":true,"message":{"content":[]}}"#;
+    assert!(blocks(&state, &format!("{EDIT}{meta}\n"), "done", &[]));
+}
+
+#[test]
+fn says_why_the_check_did_not_run() {
+    let state = TempDir::new().unwrap();
+    let input = json!({
+        "hook_event_name": "Stop",
+        "session_id": "s1",
+        "transcript_path": state.path().join("missing.jsonl"),
+        "last_assistant_message": "done",
+    });
+    let output = Command::cargo_bin("finished-line")
+        .unwrap()
+        .env_remove("FINISHED_LINE_OFF")
+        .env("XDG_STATE_HOME", state.path())
+        .env("POLYHOOK_CALLER", "claude-code")
+        .write_stdin(input.to_string())
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr.contains("stop allowed: cannot read the transcript"),
+        "{stderr}"
+    );
+}

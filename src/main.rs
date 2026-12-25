@@ -1,31 +1,36 @@
+use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 
+use finished_line::Error;
 use polyhook::response::serialize_response;
 use polyhook::types::HookResponse;
 
+const USAGE: &str = "finished-line is an agent Stop hook. It reads the hook event on stdin.
+Register it as the Stop command. Set FINISHED_LINE_OFF=1 to turn it off.";
+
 fn main() -> ExitCode {
-    let event = match polyhook::read() {
-        Ok(event) => event,
-        Err(e) => return fail(&e.to_string()),
-    };
-    match finished_line::check(&event) {
-        Ok(Some(block)) => match polyhook::respond(&block) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => fail(&e.to_string()),
-        },
-        Ok(None) => {
-            println!(
-                "{}",
-                serialize_response(&HookResponse::approve(), &event.caller)
-            );
-            ExitCode::SUCCESS
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        // Exit 1 is a non-blocking error: a broken hook must never lock the agent in.
+        Err(e) => {
+            eprintln!("finished-line: check skipped, stop allowed: {e}");
+            ExitCode::from(1)
         }
-        Err(e) => fail(&e),
     }
 }
 
-/// Exit 1 is a non-blocking error: a broken hook must never lock the agent in.
-fn fail(message: &str) -> ExitCode {
-    eprintln!("finished-line: {message}");
-    ExitCode::from(1)
+fn run() -> Result<(), Error> {
+    if std::env::args_os().len() > 1 || std::io::stdin().is_terminal() {
+        return print(USAGE);
+    }
+    let event = polyhook::read().map_err(Error::Input)?;
+    match finished_line::check(&event)? {
+        Some(block) => polyhook::respond(&block).map_err(Error::Respond),
+        None => print(serialize_response(&HookResponse::approve(), &event.caller)),
+    }
+}
+
+/// `println!` panics when stdout is closed or full.
+fn print(text: impl std::fmt::Display) -> Result<(), Error> {
+    writeln!(std::io::stdout(), "{text}").map_err(Error::Output)
 }

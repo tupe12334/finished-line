@@ -7,6 +7,8 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::Value;
 
+use crate::Error;
+
 static MUTATING_BASH: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"\bgit\s+(commit|push|merge|rebase|reset)\b",
@@ -40,14 +42,41 @@ pub(crate) struct Turn {
 }
 
 impl Turn {
-    pub(crate) fn read(path: &Path) -> std::io::Result<Self> {
+    pub(crate) fn read(path: &Path) -> Result<Self, Error> {
+        let io = |source| Error::Transcript {
+            path: path.to_path_buf(),
+            source,
+        };
         let mut turn = Self::default();
-        for line in BufReader::new(std::fs::File::open(path)?).split(b'\n') {
-            if let Ok(entry) = serde_json::from_slice(&line?) {
-                turn.add(&entry);
+        let (mut good, mut bad, mut cause) = (0, 0, None);
+        for line in BufReader::new(std::fs::File::open(path).map_err(io)?).split(b'\n') {
+            let line = line.map_err(io)?;
+            if line.trim_ascii().is_empty() {
+                continue;
+            }
+            match serde_json::from_slice(&line) {
+                Ok(entry) => {
+                    good += 1;
+                    turn.add(&entry);
+                }
+                Err(e) => {
+                    bad += 1;
+                    cause = Some(e);
+                }
             }
         }
-        Ok(turn)
+        match cause {
+            Some(source) if good == 0 => Err(Error::TranscriptFormat {
+                path: path.to_path_buf(),
+                source,
+            }),
+            Some(source) => {
+                // The last line can be half written, so the rest still counts.
+                eprintln!("finished-line: skipped {bad} transcript lines that are not JSON. Cause: {source}");
+                Ok(turn)
+            }
+            None => Ok(turn),
+        }
     }
 
     fn add(&mut self, entry: &Value) {
@@ -57,7 +86,8 @@ impl Turn {
             Some("user") => {
                 // The desktop app marks typed prompts with `turnOrigin` only.
                 self.human |= entry["origin"]["kind"] == "human" || entry["turnOrigin"] == "human";
-                if !blocks.any(|b| b["type"] == "tool_result") {
+                // `isMeta` marks text the agent app adds in the middle of a turn.
+                if entry["isMeta"] != true && !blocks.any(|b| b["type"] == "tool_result") {
                     self.did_work = false;
                     self.changed = false;
                 }
@@ -80,8 +110,9 @@ fn mutates(block: &Value) -> bool {
             let command = block["input"]["command"].as_str().unwrap_or("");
             MUTATING_BASH.is_match(command)
                 || BASH_WRITE.captures_iter(command).any(|c| {
-                    c.get(1)
-                        .is_none_or(|target| !SCRATCH.is_match(target.as_str()))
+                    c.get(1).is_none_or(|target| {
+                        !SCRATCH.is_match(target.as_str().trim_start_matches(['"', '\'']))
+                    })
                 })
         }
         name => {
@@ -109,6 +140,7 @@ mod tests {
         assert!(!bash("gh pr view 8 --json state"));
         assert!(!bash("curl -s x -o $S/k.json 2>/dev/null > $S/out.json"));
         assert!(!bash("ls 2>&1 | grep x > /tmp/a"));
+        assert!(!bash(r#"ls > "$S/out.json""#));
         assert!(mutates(
             &json!({"name": "mcp__claude_ai_Slack__slack_send_message"})
         ));
