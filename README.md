@@ -33,11 +33,15 @@ Add it to `~/.claude/settings.json`:
 
 Set `FINISHED_LINE_OFF=1` to turn it off.
 
+It is also off when `CLAUDE_CODE_SESSION_ATTENDED=0` and no human sent a prompt.
+
 ## As a library
 
 `finished_line::check(&event)` takes a
 [polyhook](https://crates.io/crates/polyhook) event and returns the block, if
 any.
+
+This repository is also a GitHub Pages blog. A merge to `main` publishes it.
 
 ## Add a post
 
