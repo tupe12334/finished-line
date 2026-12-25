@@ -1,0 +1,75 @@
+//! A turn that did work must end with a `Finished:` line that starts with a
+//! status emoji.
+//!
+//! Call [`check`] from your own polyhook hook. The `finished-line` binary is a
+//! ready hook that does only this.
+
+mod marker;
+mod transcript;
+
+use std::path::Path;
+use std::sync::LazyLock;
+
+use polyhook::types::{HookEvent, HookEventEvent, HookResponse};
+use regex::Regex;
+
+use transcript::Turn;
+
+/// A reply shorter than this, after a turn that changed nothing, is a status
+/// or waiting message.
+const MIN_LINES: usize = 4;
+
+static STATUS_LINE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?im)^[^\w\n]*(?:✅|❌|📅|🤖|👀|🔗)[^\w\n]*finished\b").expect("valid regex")
+});
+
+const MESSAGE: &str = "\
+End the reply with a Finished line that starts with its status emoji:
+'✅ Finished: <one line naming what was delivered>', or
+'❌ Finished: NO, <what remains>', or
+'📅 Finished: stop here, <task> scheduled for <date>' when only date-blocked work remains, or
+'🤖 Finished: NO, subagent still <doing what>' while a background subagent runs, or
+'👀 Finished: NO, monitoring <what> (<how often>, until <when>)' while a background watcher runs, or
+'🔗 Finished: NO, waiting for session <name>: <what it must finish>' when only another session blocks this one.
+When the remaining work waits only on a subagent, watcher, other session or date, use that emoji, never ❌.";
+
+/// Returns the block for a Stop event whose reply lacks the status line.
+/// Returns `None` when this hook has nothing to say about the event.
+///
+/// The stop that follows a block always passes, so the hook cannot loop.
+/// `FINISHED_LINE_OFF=1` turns the hook off. So does a session with
+/// `CLAUDE_CODE_SESSION_ATTENDED=0` and no human prompt.
+///
+/// # Errors
+///
+/// When the state folder cannot be used. Let the agent stop then.
+pub fn check(event: &HookEvent) -> Result<Option<HookResponse>, String> {
+    if event.event != HookEventEvent::TurnStop || env_is("FINISHED_LINE_OFF", "1") {
+        return Ok(None);
+    }
+    let marker = marker::path(&event.session_id)?;
+    if marker::take(&marker)? || !misses_line(event) {
+        return Ok(None);
+    }
+    marker::put(&marker)?;
+    Ok(Some(HookResponse::block(MESSAGE)))
+}
+
+fn env_is(name: &str, value: &str) -> bool {
+    std::env::var(name).is_ok_and(|v| v == value)
+}
+
+fn misses_line(event: &HookEvent) -> bool {
+    let (Some(path), Some(reply)) = (&event.transcript_path, &event.reply) else {
+        return false;
+    };
+    // An unreadable transcript is no reason to hold the agent.
+    let Ok(turn) = Turn::read(Path::new(path)) else {
+        return false;
+    };
+    if env_is("CLAUDE_CODE_SESSION_ATTENDED", "0") && !turn.human {
+        return false;
+    }
+    let short = reply.lines().filter(|l| !l.trim().is_empty()).count() < MIN_LINES;
+    turn.did_work && (turn.changed || !short) && !STATUS_LINE.is_match(reply)
+}
