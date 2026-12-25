@@ -3,9 +3,11 @@
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use crate::Error;
+
 // shortcut: a marker left by an interrupted turn lets one later stop pass; drop
 // the marker when polyhook exposes `stop_hook_active`.
-pub(crate) fn path(session_id: &str) -> Result<PathBuf, String> {
+pub(crate) fn path(session_id: &str) -> Result<PathBuf, Error> {
     // The XDG spec says to ignore a relative path.
     let xdg = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
@@ -13,7 +15,7 @@ pub(crate) fn path(session_id: &str) -> Result<PathBuf, String> {
     let state = match xdg {
         Some(path) => path,
         None => std::env::home_dir()
-            .ok_or("no home directory")?
+            .ok_or(Error::NoHome)?
             .join(".local/state"),
     };
     // The id comes from outside and must not leave the folder.
@@ -25,17 +27,25 @@ pub(crate) fn path(session_id: &str) -> Result<PathBuf, String> {
 }
 
 /// Removes the marker and says whether it was there.
-pub(crate) fn take(marker: &Path) -> Result<bool, String> {
+pub(crate) fn take(marker: &Path) -> Result<bool, Error> {
     match std::fs::remove_file(marker) {
         Ok(()) => Ok(true),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
-        Err(e) => Err(format!("{}: {e}", marker.display())),
+        Err(e) => Err(state(marker, e)),
     }
 }
 
-pub(crate) fn put(marker: &Path) -> Result<(), String> {
-    let dir = marker.parent().ok_or("marker has no folder")?;
-    std::fs::create_dir_all(dir)
+pub(crate) fn put(marker: &Path) -> Result<(), Error> {
+    marker
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| std::fs::write(marker, ""))
-        .map_err(|e| format!("{}: {e}", marker.display()))
+        .map_err(|e| state(marker, e))
+}
+
+fn state(marker: &Path, source: std::io::Error) -> Error {
+    Error::State {
+        path: marker.to_path_buf(),
+        source,
+    }
 }
