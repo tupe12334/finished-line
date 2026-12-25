@@ -1,36 +1,44 @@
 # finished-line
 
-A GitHub Pages site. A merge to `main` publishes it.
+An agent Stop hook. A turn that did work must end with a `Finished:` line that
+starts with a status emoji.
 
-## Add a post
+| Emoji | Meaning |
+| --- | --- |
+| ✅ | Delivered |
+| ❌ | Not done |
+| 📅 | Only date-blocked work remains |
+| 🤖 | A background subagent still runs |
+| 👀 | A background watcher still runs |
+| 🔗 | Another session blocks this one |
 
-Add one file by pull request to `main`:
+A turn with no tool call passes. A reply under four lines also passes when the
+turn changed nothing. The stop after a block always passes.
 
-```
-_posts/YYYY-MM-DD-short-title.md
-```
+## Install
 
-The file name holds the date and a short title, in lowercase with dashes. The
-file starts with this header, then the text in markdown:
-
-```
----
-layout: post
-title: "The title of the post"
-date: YYYY-MM-DD
----
-
-The first paragraph.
+```sh
+cargo install --git https://github.com/tupe12334/finished-line
 ```
 
-- Use the same date in the file name and in the header.
-- A post dated after today (UTC) does not show.
-- The home page lists the posts, newest first. Do not edit it for a new post.
+Add it to `~/.claude/settings.json`:
 
-## Check and publish
+```json
+{
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "command": "finished-line" }] }]
+  }
+}
+```
 
-The `build` check builds the site on each pull request. It must pass before
-the merge. After the merge, GitHub Pages builds and publishes `main`.
+Set `FINISHED_LINE_OFF=1` to turn it off.
 
-This repository is public. Put nothing private in a file, a commit message or
-a pull request.
+## As a library
+
+`finished_line::check(&event)` takes a
+[polyhook](https://crates.io/crates/polyhook) event and returns the block, if
+any.
+
+## License
+
+MIT or Apache-2.0, at your option.
