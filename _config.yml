@@ -2,4 +2,4 @@ title: "finished-line"
 theme: minima
 # A post with a broken header fails the build check.
 strict_front_matter: true
-exclude: [README.md]
+exclude: [README.md, Cargo.toml, Cargo.lock, deny.toml, src, tests, target, LICENSE-APACHE, LICENSE-MIT]
