@@ -7,9 +7,7 @@ use std::path::PathBuf;
 pub enum Error {
     #[error("cannot read the hook event on stdin. Check the hook registration. Cause: {0}")]
     Input(String),
-    #[error("the block did not reach the agent. Check the agent's hook log. Cause: {0}")]
-    Respond(String),
-    #[error("cannot write to stdout. Check the hook runner. Cause: {0}")]
+    #[error("cannot write to stdout, so the reply did not reach the agent. Check the hook runner. Cause: {0}")]
     Output(#[source] std::io::Error),
     #[error("no home directory. Set XDG_STATE_HOME to an absolute, writable folder")]
     NoHome,

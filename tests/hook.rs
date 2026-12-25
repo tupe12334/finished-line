@@ -82,7 +82,6 @@ fn says_why_the_check_did_not_run() {
         "hook_event_name": "Stop",
         "session_id": "s1",
         "transcript_path": state.path().join("missing.jsonl"),
-        "last_assistant_message": "done",
     });
     let output = Command::cargo_bin("finished-line")
         .unwrap()

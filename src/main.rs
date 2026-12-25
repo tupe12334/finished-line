@@ -25,12 +25,16 @@ fn run() -> Result<(), Error> {
     }
     let event = polyhook::read().map_err(Error::Input)?;
     match finished_line::check(&event)? {
-        Some(block) => polyhook::respond(&block).map_err(Error::Respond),
+        // Not `polyhook::respond`: it does not flush, so it loses write errors.
+        Some(block) => print(serialize_response(&block, &event.caller)),
         None => print(serialize_response(&HookResponse::approve(), &event.caller)),
     }
 }
 
 /// `println!` panics when stdout is closed or full.
 fn print(text: impl std::fmt::Display) -> Result<(), Error> {
-    writeln!(std::io::stdout(), "{text}").map_err(Error::Output)
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "{text}")
+        .and_then(|()| out.flush())
+        .map_err(Error::Output)
 }

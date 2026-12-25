@@ -27,7 +27,7 @@ static STATUS_LINE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 const MESSAGE: &str = "\
-finished-line blocked this stop: the reply has no Finished line.
+finished-line blocked this stop: the reply has no Finished line with a status emoji.
 End the reply with a Finished line that starts with its status emoji:
 '✅ Finished: <one line naming what was delivered>', or
 '❌ Finished: NO, <what remains>', or
@@ -65,10 +65,14 @@ fn env_is(name: &str, value: &str) -> bool {
 }
 
 fn misses_line(event: &HookEvent) -> Result<bool, Error> {
-    let (Some(path), Some(reply)) = (&event.transcript_path, &event.reply) else {
+    let Some(path) = &event.transcript_path else {
         return Ok(false);
     };
+    // Read first: a missing reply must not hide an unreadable transcript.
     let turn = Turn::read(Path::new(path))?;
+    let Some(reply) = &event.reply else {
+        return Ok(false);
+    };
     if env_is("CLAUDE_CODE_SESSION_ATTENDED", "0") && !turn.human {
         return Ok(false);
     }
