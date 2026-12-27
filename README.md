@@ -76,6 +76,10 @@ the merge. After the merge, GitHub Pages builds and publishes `main`.
 This repository is public. Put nothing private in a file, a commit message or
 a pull request.
 
+## See also
+
+- [moadim](https://moadim.io/) — loop engineering: build, schedule & run agent loops.
+
 ## License
 
 MIT or Apache-2.0, at your option.
