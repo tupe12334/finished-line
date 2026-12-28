@@ -67,9 +67,8 @@ fn asks_for_a_link_in_the_waiting_line() {
     for text in [
         "waiting for <link>: <what it must finish>",
         "each session in ~/.claude*/sessions that has a link",
-        "the session named <name>, no link found",
+        "the session named <name>, no link found, find it in the list at https://claude.ai/code.",
         "link search failed (<the reason in plain words>), find it in the list at https://claude.ai/code.",
-        "Put the error text of the command in the reply, above the Finished line.",
         "select(.bridgeSessionId) | ",
         "https://claude.ai/code/\\\\(.bridgeSessionId)",
     ] {
