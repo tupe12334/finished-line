@@ -64,10 +64,12 @@ fn needs_the_emoji() {
 fn asks_for_a_link_in_the_waiting_line() {
     let state = TempDir::new().unwrap();
     let stdout = run(&state, EDIT, "done", &[]);
-    assert!(
-        stdout.contains("waiting for <GitHub PR or issue link, or session link https://claude.ai/code/session_<id>>"),
-        "{stdout}"
-    );
+    for text in [
+        "waiting for <GitHub PR or issue link, or session link>",
+        "https://claude.ai/code/ and the `bridgeSessionId`",
+    ] {
+        assert!(stdout.contains(text), "{stdout}");
+    }
     assert!(!stdout.contains("session <name>"), "{stdout}");
 }
 
