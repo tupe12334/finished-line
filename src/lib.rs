@@ -37,7 +37,8 @@ End the reply with a Finished line that starts with its status emoji:
 '🔗 Finished: NO, waiting for <GitHub PR or issue link, or session link>: <what it must finish>' when only another pull request, issue or session blocks this one, or
 '🙋 Finished: NO, waiting for the owner: <the decision or action>' when only the owner can unblock the work.
 When the remaining work waits only on a subagent, watcher, pull request, issue, session, date or owner, use that emoji, never ❌.
-This command prints the name and the link of each session on this computer: \
+For a session link, run this command. It prints the name and the link of each session on this computer.
+Use the row whose name is the session you wait for: \
 jq -r '\"\\(.name) https://claude.ai/code/\\(.bridgeSessionId)\"' ~/.claude/sessions/*.json";
 
 /// Returns the block for a Stop event whose reply lacks the status line.
