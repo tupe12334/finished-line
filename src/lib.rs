@@ -41,7 +41,8 @@ The <link> is the link of the pull request, issue or session you wait for.
 To find a session link, run the command below. It prints the name and the link of each session in ~/.claude*/sessions that has a link.
 Use the row with the name of the session you wait for, as ListAgents or its message shows it.
 When no row has that name, replace <link> with: the session named <name>, no link found.
-When the command fails, replace <link> with: the session named <name>, link search failed: <the error text of the command>.
+When the command fails, replace <link> with: the session named <name>, link search failed (<the reason in plain words>), find it in the list at https://claude.ai/code.
+Put the error text of the command in the reply, above the Finished line.
 jq -r 'select(.bridgeSessionId) | \"\\(.name) https://claude.ai/code/\\(.bridgeSessionId)\"' ~/.claude*/sessions/*.json";
 
 /// Returns the block for a Stop event whose reply lacks the status line.
