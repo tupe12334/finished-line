@@ -39,13 +39,13 @@ End the reply with a Finished line that starts with its status emoji:
 '🙋 Finished: NO, waiting for the owner: <the decision or action>' when only the owner can unblock the work.
 When the remaining work waits only on a subagent, watcher, pull request, issue, session, date or owner, use that emoji, never ❌.
 The <link> is the link of the pull request, issue or session you wait for.
-For a session, use the link from the session list below, in the row with the name that ListAgents or its message shows.
-When no row has that name, replace <link> with: ";
+For a session, use its link from the list below.
+When the list does not have that session, replace <link> with: ";
 
 const NO_LINK: &str =
-    "the session named <name>, no link found, find it in the list at https://claude.ai/code.";
+    "the session named <name>, no link found (see the list at https://claude.ai/code)";
 
-const SEARCH_FAILED: &str = "the session named <name>, link search failed (<the reason in plain words>), find it in the list at https://claude.ai/code.";
+const SEARCH_FAILED: &str = "the session named <name>, link search failed (<the reason in plain words>, see the list at https://claude.ai/code)";
 
 /// Returns the block for a Stop event whose reply lacks the status line.
 /// Returns `None` when this hook has nothing to say about the event.
@@ -67,12 +67,15 @@ pub fn check(event: &HookEvent) -> Result<Option<HookResponse>, Error> {
         return Ok(None);
     }
     marker::put(&marker)?;
-    Ok(Some(HookResponse::block(&message())))
+    Ok(Some(HookResponse::block(&message(
+        event.reply.as_deref().unwrap_or_default(),
+    ))))
 }
 
-/// Adds the session links, and each error that made the list incomplete.
-fn message() -> String {
-    let (rows, errors) = sessions::links();
+/// Adds the links of the sessions that the reply names, and each error that
+/// made the list incomplete.
+fn message(reply: &str) -> String {
+    let (rows, errors) = sessions::links(reply);
     let no_row = if errors.is_empty() {
         NO_LINK
     } else {
@@ -80,13 +83,13 @@ fn message() -> String {
     };
     let mut lines = vec![
         format!("{MESSAGE}{no_row}"),
-        "Sessions with a link:".to_owned(),
+        "Links of the sessions that your reply names:".to_owned(),
     ];
     if rows.is_empty() {
         lines.push("none".to_owned());
     }
     lines.extend(rows);
-    lines.extend(errors.iter().map(|e| format!("Link search error: {e}")));
+    lines.extend(errors.iter().map(|e| format!("Link search failed: {e}")));
     lines.join("\n")
 }
 

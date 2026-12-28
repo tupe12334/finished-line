@@ -67,8 +67,8 @@ fn gives_the_session_links() {
     let block = run(&state, EDIT, "done", &[]);
     for text in [
         "waiting for <link>: <what it must finish>",
-        "the session named <name>, no link found, find it in the list at https://claude.ai/code.",
-        "Sessions with a link:\\nnone",
+        "the session named <name>, no link found (see the list at https://claude.ai/code)",
+        "Links of the sessions that your reply names:\\nnone",
     ] {
         assert!(block.contains(text), "{block}");
     }
@@ -78,14 +78,19 @@ fn gives_the_session_links() {
     let linked = r#"{"name":"worker","bridgeSessionId":"session_1"}"#;
     std::fs::write(sessions.join("1.json"), linked).unwrap();
     std::fs::write(sessions.join("2.json"), r#"{"name":"no-link"}"#).unwrap();
-    assert!(!run(&state, EDIT, "done", &[]).contains("block"));
-    let block = run(&state, EDIT, "done", &[]);
+    let other = r#"{"name":"other","bridgeSessionId":"session_2"}"#;
+    std::fs::write(sessions.join("3.json"), other).unwrap();
+    std::fs::write(state.path().join(".claude.json"), "{}").unwrap();
+    let reply = "worker and no-link still run";
+    assert!(!run(&state, EDIT, reply, &[]).contains("block"));
+    let block = run(&state, EDIT, reply, &[]);
     assert!(
         block.contains("\\nworker https://claude.ai/code/session_1"),
         "{block}"
     );
     assert!(!block.contains("no-link"), "{block}");
-    assert!(!block.contains("Link search error"), "{block}");
+    assert!(!block.contains("session_2"), "{block}");
+    assert!(!block.contains("Link search failed"), "{block}");
 }
 
 #[test]
@@ -96,11 +101,11 @@ fn a_bad_session_file_keeps_the_other_links() {
     let linked = r#"{"name":"worker","bridgeSessionId":"session_1"}"#;
     std::fs::write(sessions.join("1.json"), linked).unwrap();
     std::fs::write(sessions.join("2.json"), "{").unwrap();
-    let block = run(&state, EDIT, "done", &[]);
+    let block = run(&state, EDIT, "worker still runs", &[]);
     for text in [
         "worker https://claude.ai/code/session_1",
-        "link search failed (<the reason in plain words>), find it in the list at https://claude.ai/code.",
-        "Link search error: the session file ",
+        "link search failed (<the reason in plain words>, see the list at https://claude.ai/code)",
+        "Link search failed: the session file ",
     ] {
         assert!(block.contains(text), "{block}");
     }
