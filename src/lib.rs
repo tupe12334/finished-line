@@ -43,9 +43,9 @@ For a session, use its link from the list below.
 When the list does not have that session, replace <link> with: ";
 
 const NO_LINK: &str =
-    "the session named <name>, no link found (see the list at https://claude.ai/code)";
+    "the session named <name>, no link found (see the session list at https://claude.ai/code)";
 
-const SEARCH_FAILED: &str = "the session named <name>, link search failed (<the reason in plain words>, see the list at https://claude.ai/code)";
+const SEARCH_FAILED: &str = "the session named <name>, link search failed (<the reason in plain words>, see the session list at https://claude.ai/code)";
 
 /// Returns the block for a Stop event whose reply lacks the status line.
 /// Returns `None` when this hook has nothing to say about the event.

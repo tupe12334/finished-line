@@ -38,10 +38,8 @@ pub enum Error {
         #[source]
         source: serde_json::Error,
     },
-    #[error("no home directory, so no session link was found. Set HOME")]
-    NoSessionHome,
     #[error(
-        "cannot read the sessions in {path}. Check its permissions. Cause: {source}",
+        "cannot read the sessions in {path}. Check its permissions. Cause: {source}. Code: sessions-read",
         path = .path.display()
     )]
     Sessions {
@@ -50,7 +48,7 @@ pub enum Error {
         source: std::io::Error,
     },
     #[error(
-        "the session file {path} is not JSON. Check the session format. Cause: {source}",
+        "the session file {path} is not JSON. Check the session format. Cause: {source}. Code: session-format",
         path = .path.display()
     )]
     SessionFormat {
@@ -58,6 +56,11 @@ pub enum Error {
         #[source]
         source: serde_json::Error,
     },
+    #[error(
+        "the session file {path} is not a JSON object. Check the session format. Code: session-shape",
+        path = .path.display()
+    )]
+    SessionShape { path: PathBuf },
 }
 
 impl Error {
@@ -72,6 +75,12 @@ impl Error {
         Self::SessionFormat {
             path: path.to_path_buf(),
             source,
+        }
+    }
+
+    pub(crate) fn session_shape(path: &Path) -> Self {
+        Self::SessionShape {
+            path: path.to_path_buf(),
         }
     }
 }

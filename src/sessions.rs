@@ -14,9 +14,13 @@ pub(crate) fn links(reply: &str) -> (Vec<String>, Vec<Error>) {
     let mut rows = Vec::new();
     let mut errors = Vec::new();
     let Some(home) = std::env::home_dir() else {
-        return (rows, vec![Error::NoSessionHome]);
+        return (rows, vec![Error::NoHome]);
     };
-    for account in list(&home, &mut errors) {
+    let accounts = match read_folder(&home) {
+        Ok(accounts) => accounts,
+        Err(e) => return (rows, vec![Error::sessions(&home, e)]),
+    };
+    for account in accounts {
         let is_account = account
             .file_name()
             .is_some_and(|name| name.to_string_lossy().starts_with(".claude"));
@@ -41,9 +45,7 @@ pub(crate) fn links(reply: &str) -> (Vec<String>, Vec<Error>) {
 /// Lists a folder. A missing folder is empty: not each account has sessions, and
 /// `.claude.json` is a file.
 fn list(folder: &Path, errors: &mut Vec<Error>) -> Vec<PathBuf> {
-    let entries = std::fs::read_dir(folder)
-        .and_then(|entries| entries.map(|entry| Ok(entry?.path())).collect());
-    match entries {
+    match read_folder(folder) {
         Ok(paths) => paths,
         Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => Vec::new(),
         Err(e) => {
@@ -53,15 +55,20 @@ fn list(folder: &Path, errors: &mut Vec<Error>) -> Vec<PathBuf> {
     }
 }
 
-/// Reads one session file. A session that has no link, that the reply does not
-/// name, or that ended since the listing, has no row.
+fn read_folder(folder: &Path) -> std::io::Result<Vec<PathBuf>> {
+    std::fs::read_dir(folder)?
+        .map(|entry| Ok(entry?.path()))
+        .collect()
+}
+
+/// Reads one session file. A session that has no link or that the reply does not
+/// name has no row.
 fn row(file: &Path, reply: &str) -> Result<Option<String>, Error> {
-    let text = match std::fs::read_to_string(file) {
-        Ok(text) => text,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(Error::sessions(file, e)),
-    };
+    let text = std::fs::read_to_string(file).map_err(|e| Error::sessions(file, e))?;
     let session: Value = serde_json::from_str(&text).map_err(|e| Error::session_format(file, e))?;
+    if !session.is_object() {
+        return Err(Error::session_shape(file));
+    }
     let field = |key| session.get(key).and_then(Value::as_str);
     Ok(field("name")
         .filter(|name| !name.is_empty() && reply.contains(name))

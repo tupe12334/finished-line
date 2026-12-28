@@ -67,7 +67,7 @@ fn gives_the_session_links() {
     let block = run(&state, EDIT, "done", &[]);
     for text in [
         "waiting for <link>: <what it must finish>",
-        "the session named <name>, no link found (see the list at https://claude.ai/code)",
+        "the session named <name>, no link found (see the session list at https://claude.ai/code)",
         "Links of the sessions that your reply names:\\nnone",
     ] {
         assert!(block.contains(text), "{block}");
@@ -104,7 +104,7 @@ fn a_bad_session_file_keeps_the_other_links() {
     let block = run(&state, EDIT, "worker still runs", &[]);
     for text in [
         "worker https://claude.ai/code/session_1",
-        "link search failed (<the reason in plain words>, see the list at https://claude.ai/code)",
+        "link search failed (<the reason in plain words>, see the session list at https://claude.ai/code)",
         "Link search failed: the session file ",
     ] {
         assert!(block.contains(text), "{block}");
