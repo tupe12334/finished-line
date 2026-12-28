@@ -11,6 +11,7 @@ starts with a status emoji.
 | 🤖 | A background subagent still runs |
 | 👀 | A background watcher still runs |
 | 🔗 | Another session blocks this one |
+| 🙋 | Waits for the owner |
 
 A turn with no tool call passes. A reply under four lines also passes when the
 turn changed nothing. The stop after a block always passes.
