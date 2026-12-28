@@ -66,7 +66,7 @@ fn asks_for_a_link_in_the_waiting_line() {
     let stdout = run(&state, EDIT, "done", &[]);
     for text in [
         "waiting for <GitHub PR or issue link, or session link>",
-        "https://claude.ai/code/ and the `bridgeSessionId`",
+        "https://claude.ai/code/\\\\(.bridgeSessionId)",
     ] {
         assert!(stdout.contains(text), "{stdout}");
     }
