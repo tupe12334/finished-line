@@ -23,6 +23,7 @@ fn run(state: &TempDir, transcript: &str, reply: &str, env: &[(&str, &str)]) -> 
         .env_remove("FINISHED_LINE_OFF")
         .env_remove("CLAUDE_CODE_SESSION_ATTENDED")
         .env("XDG_STATE_HOME", state.path())
+        .env("HOME", state.path())
         .env("POLYHOOK_CALLER", "claude-code")
         .envs(env.iter().copied())
         .write_stdin(input.to_string())
@@ -61,20 +62,48 @@ fn needs_the_emoji() {
 }
 
 #[test]
-fn asks_for_a_link_in_the_waiting_line() {
+fn gives_the_session_links() {
     let state = TempDir::new().unwrap();
-    let stdout = run(&state, EDIT, "done", &[]);
+    let block = run(&state, EDIT, "done", &[]);
     for text in [
         "waiting for <link>: <what it must finish>",
-        "each session in ~/.claude*/sessions that has a link",
         "the session named <name>, no link found, find it in the list at https://claude.ai/code.",
-        "link search failed (<the reason in plain words>), find it in the list at https://claude.ai/code.",
-        "select(.bridgeSessionId) | ",
-        "https://claude.ai/code/\\\\(.bridgeSessionId)",
+        "Sessions with a link:\\nnone",
     ] {
-        assert!(stdout.contains(text), "{stdout}");
+        assert!(block.contains(text), "{block}");
     }
-    assert!(!stdout.contains("session <name>"), "{stdout}");
+
+    let sessions = state.path().join(".claude-two/sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
+    let linked = r#"{"name":"worker","bridgeSessionId":"session_1"}"#;
+    std::fs::write(sessions.join("1.json"), linked).unwrap();
+    std::fs::write(sessions.join("2.json"), r#"{"name":"no-link"}"#).unwrap();
+    assert!(!run(&state, EDIT, "done", &[]).contains("block"));
+    let block = run(&state, EDIT, "done", &[]);
+    assert!(
+        block.contains("\\nworker https://claude.ai/code/session_1"),
+        "{block}"
+    );
+    assert!(!block.contains("no-link"), "{block}");
+    assert!(!block.contains("Link search error"), "{block}");
+}
+
+#[test]
+fn a_bad_session_file_keeps_the_other_links() {
+    let state = TempDir::new().unwrap();
+    let sessions = state.path().join(".claude/sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
+    let linked = r#"{"name":"worker","bridgeSessionId":"session_1"}"#;
+    std::fs::write(sessions.join("1.json"), linked).unwrap();
+    std::fs::write(sessions.join("2.json"), "{").unwrap();
+    let block = run(&state, EDIT, "done", &[]);
+    for text in [
+        "worker https://claude.ai/code/session_1",
+        "link search failed (<the reason in plain words>), find it in the list at https://claude.ai/code.",
+        "Link search error: the session file ",
+    ] {
+        assert!(block.contains(text), "{block}");
+    }
 }
 
 #[test]

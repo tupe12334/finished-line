@@ -6,6 +6,7 @@
 
 mod error;
 mod marker;
+mod sessions;
 mod transcript;
 
 use std::path::Path;
@@ -38,11 +39,13 @@ End the reply with a Finished line that starts with its status emoji:
 '🙋 Finished: NO, waiting for the owner: <the decision or action>' when only the owner can unblock the work.
 When the remaining work waits only on a subagent, watcher, pull request, issue, session, date or owner, use that emoji, never ❌.
 The <link> is the link of the pull request, issue or session you wait for.
-To find a session link, run the command below. It prints the name and the link of each session in ~/.claude*/sessions that has a link.
-Use the row with the name of the session you wait for, as ListAgents or its message shows it.
-When no row has that name, replace <link> with: the session named <name>, no link found, find it in the list at https://claude.ai/code.
-When the command fails, replace <link> with: the session named <name>, link search failed (<the reason in plain words>), find it in the list at https://claude.ai/code.
-jq -r 'select(.bridgeSessionId) | \"\\(.name) https://claude.ai/code/\\(.bridgeSessionId)\"' ~/.claude*/sessions/*.json";
+For a session, use the link from the session list below, in the row with the name that ListAgents or its message shows.
+When no row has that name, replace <link> with: ";
+
+const NO_LINK: &str =
+    "the session named <name>, no link found, find it in the list at https://claude.ai/code.";
+
+const SEARCH_FAILED: &str = "the session named <name>, link search failed (<the reason in plain words>), find it in the list at https://claude.ai/code.";
 
 /// Returns the block for a Stop event whose reply lacks the status line.
 /// Returns `None` when this hook has nothing to say about the event.
@@ -64,7 +67,27 @@ pub fn check(event: &HookEvent) -> Result<Option<HookResponse>, Error> {
         return Ok(None);
     }
     marker::put(&marker)?;
-    Ok(Some(HookResponse::block(MESSAGE)))
+    Ok(Some(HookResponse::block(&message())))
+}
+
+/// Adds the session links, and each error that made the list incomplete.
+fn message() -> String {
+    let (rows, errors) = sessions::links();
+    let no_row = if errors.is_empty() {
+        NO_LINK
+    } else {
+        SEARCH_FAILED
+    };
+    let mut lines = vec![
+        format!("{MESSAGE}{no_row}"),
+        "Sessions with a link:".to_owned(),
+    ];
+    if rows.is_empty() {
+        lines.push("none".to_owned());
+    }
+    lines.extend(rows);
+    lines.extend(errors.iter().map(|e| format!("Link search error: {e}")));
+    lines.join("\n")
 }
 
 fn env_is(name: &str, value: &str) -> bool {

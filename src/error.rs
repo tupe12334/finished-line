@@ -1,6 +1,6 @@
 //! Every failure of the hook, and what the reader of stderr must know.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Why the Stop check did not run or did not reach the agent.
 #[derive(Debug, thiserror::Error)]
@@ -38,4 +38,40 @@ pub enum Error {
         #[source]
         source: serde_json::Error,
     },
+    #[error("no home directory, so no session link was found. Set HOME")]
+    NoSessionHome,
+    #[error(
+        "cannot read the sessions in {path}. Check its permissions. Cause: {source}",
+        path = .path.display()
+    )]
+    Sessions {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error(
+        "the session file {path} is not JSON. Check the session format. Cause: {source}",
+        path = .path.display()
+    )]
+    SessionFormat {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
+}
+
+impl Error {
+    pub(crate) fn sessions(path: &Path, source: std::io::Error) -> Self {
+        Self::Sessions {
+            path: path.to_path_buf(),
+            source,
+        }
+    }
+
+    pub(crate) fn session_format(path: &Path, source: serde_json::Error) -> Self {
+        Self::SessionFormat {
+            path: path.to_path_buf(),
+            source,
+        }
+    }
 }
