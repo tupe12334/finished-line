@@ -9,7 +9,7 @@ pub enum Error {
     Input(String),
     #[error("cannot write to stdout, so the reply did not reach the agent. Check the hook runner. Cause: {0}")]
     Output(#[source] std::io::Error),
-    #[error("no home directory. Set XDG_STATE_HOME to an absolute, writable folder")]
+    #[error("no home directory. Set HOME to an absolute, writable folder. Code: no-home")]
     NoHome,
     #[error(
         "cannot use the state file {path}. Set XDG_STATE_HOME to a writable folder. Cause: {source}",

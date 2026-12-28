@@ -105,10 +105,22 @@ fn a_bad_session_file_keeps_the_other_links() {
     for text in [
         "worker https://claude.ai/code/session_1",
         "link search failed (<the reason in plain words>, see the session list at https://claude.ai/code)",
-        "Link search failed: the session file ",
     ] {
         assert!(block.contains(text), "{block}");
     }
+    assert!(!block.contains("2.json"), "{block}");
+    assert!(!block.contains(".claude/sessions"), "{block}");
+}
+
+#[test]
+fn a_session_name_must_match_as_a_whole_word() {
+    let state = TempDir::new().unwrap();
+    let sessions = state.path().join(".claude/sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
+    let work = r#"{"name":"work","bridgeSessionId":"session_3"}"#;
+    std::fs::write(sessions.join("1.json"), work).unwrap();
+    let block = run(&state, EDIT, "workers still run", &[]);
+    assert!(!block.contains("session_3"), "{block}");
 }
 
 #[test]

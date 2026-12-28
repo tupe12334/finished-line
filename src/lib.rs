@@ -76,6 +76,9 @@ pub fn check(event: &HookEvent) -> Result<Option<HookResponse>, Error> {
 /// made the list incomplete.
 fn message(reply: &str) -> String {
     let (rows, errors) = sessions::links(reply);
+    for e in &errors {
+        eprintln!("finished-line: {e}");
+    }
     let no_row = if errors.is_empty() {
         NO_LINK
     } else {
@@ -89,7 +92,6 @@ fn message(reply: &str) -> String {
         lines.push("none".to_owned());
     }
     lines.extend(rows);
-    lines.extend(errors.iter().map(|e| format!("Link search failed: {e}")));
     lines.join("\n")
 }
 

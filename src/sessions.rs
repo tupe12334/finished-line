@@ -21,9 +21,10 @@ pub(crate) fn links(reply: &str) -> (Vec<String>, Vec<Error>) {
         Err(e) => return (rows, vec![Error::sessions(&home, e)]),
     };
     for account in accounts {
-        let is_account = account
-            .file_name()
-            .is_some_and(|name| name.to_string_lossy().starts_with(".claude"));
+        let is_account = account.file_name().is_some_and(|name| {
+            let name = name.to_string_lossy();
+            name == ".claude" || name.starts_with(".claude-")
+        });
         if !is_account {
             continue;
         }
@@ -70,8 +71,22 @@ fn row(file: &Path, reply: &str) -> Result<Option<String>, Error> {
         return Err(Error::session_shape(file));
     }
     let field = |key| session.get(key).and_then(Value::as_str);
+    let id = field("bridgeSessionId").filter(|id| {
+        !id.is_empty()
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))
+    });
     Ok(field("name")
-        .filter(|name| !name.is_empty() && reply.contains(name))
-        .zip(field("bridgeSessionId"))
+        .filter(|name| !name.is_empty() && named(reply, name))
+        .zip(id)
         .map(|(name, id)| format!("{name} https://claude.ai/code/{id}")))
+}
+
+/// True when the reply names the session as a whole word, not inside a longer name.
+fn named(reply: &str, name: &str) -> bool {
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '-' || c == '_');
+    reply.match_indices(name).any(|(at, _)| {
+        !word(reply[..at].chars().next_back()) && !word(reply[at + name.len()..].chars().next())
+    })
 }
