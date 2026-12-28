@@ -67,6 +67,8 @@ fn asks_for_a_link_in_the_waiting_line() {
     for text in [
         "waiting for <GitHub PR or issue link, or session link>",
         "Use the row whose name is the session you wait for",
+        "When no row has that name, the session has no link: write its name instead",
+        "select(.bridgeSessionId) | ",
         "https://claude.ai/code/\\\\(.bridgeSessionId)",
     ] {
         assert!(stdout.contains(text), "{stdout}");
