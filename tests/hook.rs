@@ -8,8 +8,8 @@ const EDIT: &str = r#"{"type":"user","turnOrigin":"human","message":{"content":"
 const CHAT: &str = r#"{"type":"user","message":{"content":"hi"}}
 "#;
 
-/// Runs one Stop event and says whether the hook blocked it.
-fn blocks(state: &TempDir, transcript: &str, reply: &str, env: &[(&str, &str)]) -> bool {
+/// Runs one Stop event and returns the hook's stdout.
+fn run(state: &TempDir, transcript: &str, reply: &str, env: &[(&str, &str)]) -> String {
     let path = state.path().join("transcript.jsonl");
     std::fs::write(&path, transcript).unwrap();
     let input = json!({
@@ -29,9 +29,12 @@ fn blocks(state: &TempDir, transcript: &str, reply: &str, env: &[(&str, &str)]) 
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
-    String::from_utf8(output.stdout)
-        .unwrap()
-        .contains(r#""decision":"block""#)
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// Runs one Stop event and says whether the hook blocked it.
+fn blocks(state: &TempDir, transcript: &str, reply: &str, env: &[(&str, &str)]) -> bool {
+    run(state, transcript, reply, env).contains(r#""decision":"block""#)
 }
 
 #[test]
@@ -55,6 +58,17 @@ fn accepts_each_status_line() {
 fn needs_the_emoji() {
     let state = TempDir::new().unwrap();
     assert!(blocks(&state, EDIT, "Finished: x", &[]));
+}
+
+#[test]
+fn asks_for_a_link_in_the_waiting_line() {
+    let state = TempDir::new().unwrap();
+    let stdout = run(&state, EDIT, "done", &[]);
+    assert!(
+        stdout.contains("waiting for <GitHub PR or issue link>"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("session <name>"), "{stdout}");
 }
 
 #[test]

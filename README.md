@@ -10,7 +10,7 @@ starts with a status emoji.
 | 📅 | Only date-blocked work remains |
 | 🤖 | A background subagent still runs |
 | 👀 | A background watcher still runs |
-| 🔗 | Another session blocks this one |
+| 🔗 | Another pull request or issue blocks this one |
 | 🙋 | Waits for the owner |
 
 A turn with no tool call passes. A reply under four lines also passes when the
