@@ -65,9 +65,11 @@ fn asks_for_a_link_in_the_waiting_line() {
     let state = TempDir::new().unwrap();
     let stdout = run(&state, EDIT, "done", &[]);
     for text in [
-        "waiting for <GitHub PR or issue link, or session link>",
+        "waiting for <GitHub PR, issue or session link, or the session name when no link is found>",
         "Use the row whose name is the session you wait for",
-        "When no row has that name, the session has no link: write its name instead",
+        "It searches ~/.claude*/sessions",
+        "When no row has that name, write the session name",
+        "When the command fails, also write that the link search failed",
         "select(.bridgeSessionId) | ",
         "https://claude.ai/code/\\\\(.bridgeSessionId)",
     ] {
