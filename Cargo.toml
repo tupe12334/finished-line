@@ -23,3 +23,8 @@ tempfile = "3.27.0"
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[lints.clippy]
+# Stdout carries the hook reply, and `println!` panics when stdout is closed.
+# Write through `print` in src/main.rs, which reports a failed write.
+print_stdout = "deny"
