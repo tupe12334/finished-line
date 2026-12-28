@@ -45,7 +45,7 @@ fn blocks_once() {
 #[test]
 fn accepts_each_status_line() {
     let state = TempDir::new().unwrap();
-    for emoji in ["✅", "❌", "📅", "🤖", "👀", "🔗"] {
+    for emoji in ["✅", "❌", "📅", "🤖", "👀", "🔗", "🙋"] {
         let reply = format!("Text.\n- {emoji} **Finished:** x");
         assert!(!blocks(&state, EDIT, &reply, &[]), "{emoji}");
     }

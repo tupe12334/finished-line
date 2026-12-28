@@ -23,7 +23,7 @@ pub use error::Error;
 const MIN_LINES: usize = 4;
 
 static STATUS_LINE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?im)^[^\w\n]*(?:✅|❌|📅|🤖|👀|🔗)[^\w\n]*finished\b").expect("valid regex")
+    Regex::new(r"(?im)^[^\w\n]*(?:✅|❌|📅|🤖|👀|🔗|🙋)[^\w\n]*finished\b").expect("valid regex")
 });
 
 const MESSAGE: &str = "\
@@ -34,8 +34,9 @@ End the reply with a Finished line that starts with its status emoji:
 '📅 Finished: stop here, <task> scheduled for <date>' when only date-blocked work remains, or
 '🤖 Finished: NO, subagent still <doing what>' while a background subagent runs, or
 '👀 Finished: NO, monitoring <what> (<how often>, until <when>)' while a background watcher runs, or
-'🔗 Finished: NO, waiting for session <name>: <what it must finish>' when only another session blocks this one.
-When the remaining work waits only on a subagent, watcher, other session or date, use that emoji, never ❌.";
+'🔗 Finished: NO, waiting for session <name>: <what it must finish>' when only another session blocks this one, or
+'🙋 Finished: NO, waiting for the owner: <the decision or action>' when only the owner can unblock the work.
+When the remaining work waits only on a subagent, watcher, other session, date or owner, use that emoji, never ❌.";
 
 /// Returns the block for a Stop event whose reply lacks the status line.
 /// Returns `None` when this hook has nothing to say about the event.
