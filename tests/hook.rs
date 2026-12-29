@@ -107,12 +107,54 @@ fn a_bad_session_file_keeps_the_other_links() {
     let block = run(&state, EDIT, "worker still runs", &[]);
     for text in [
         "worker https://claude.ai/code/session_1",
-        "link search failed (<the reason in plain words>, see the session list at https://claude.ai/code)",
+        "link search failed (a session file has a wrong format, see the session list at https://claude.ai/code)",
     ] {
         assert!(block.contains(text), "{block}");
     }
+    assert!(!block.contains("<the reason"), "{block}");
     assert!(!block.contains("2.json"), "{block}");
     assert!(!block.contains(".claude/sessions"), "{block}");
+}
+
+#[test]
+fn two_different_errors_give_both_reasons() {
+    let state = TempDir::new().unwrap();
+    let sessions = state.path().join(".claude/sessions");
+    std::fs::create_dir_all(sessions.join("dir.json")).unwrap();
+    std::fs::write(sessions.join("2.json"), "{").unwrap();
+    let block = run(&state, EDIT, "still runs", &[]);
+    for reason in [
+        "a session folder or file could not be read",
+        "a session file has a wrong format",
+    ] {
+        assert!(block.contains(reason), "{block}");
+    }
+}
+
+#[test]
+fn two_equal_errors_give_one_reason() {
+    let state = TempDir::new().unwrap();
+    let sessions = state.path().join(".claude/sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
+    std::fs::write(sessions.join("1.json"), "{").unwrap();
+    std::fs::write(sessions.join("2.json"), "{ ").unwrap();
+    let block = run(&state, EDIT, "still runs", &[]);
+    assert_eq!(
+        block.matches("a session file has a wrong format").count(),
+        1,
+        "{block}"
+    );
+}
+
+#[test]
+fn a_session_name_with_a_newline_gives_no_row() {
+    let state = TempDir::new().unwrap();
+    let sessions = state.path().join(".claude/sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
+    let bad = r#"{"name":"bad\nname","bridgeSessionId":"session_9"}"#;
+    std::fs::write(sessions.join("1.json"), bad).unwrap();
+    let block = run(&state, EDIT, "bad\nname still runs", &[]);
+    assert!(!block.contains("session_9"), "{block}");
 }
 
 #[test]

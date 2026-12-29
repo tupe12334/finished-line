@@ -64,6 +64,22 @@ pub enum Error {
 }
 
 impl Error {
+    /// A short reason for the reader of the block: no path, no code.
+    pub(crate) fn reason(&self) -> &'static str {
+        match self {
+            Self::NoHome => "no home folder was found",
+            Self::Sessions { .. } => "a session folder or file could not be read",
+            Self::SessionFormat { .. } | Self::SessionShape { .. } => {
+                "a session file has a wrong format"
+            }
+            Self::Input(_)
+            | Self::Output(_)
+            | Self::State { .. }
+            | Self::Transcript { .. }
+            | Self::TranscriptFormat { .. } => "an internal error",
+        }
+    }
+
     pub(crate) fn sessions(path: &Path, source: std::io::Error) -> Self {
         Self::Sessions {
             path: path.to_path_buf(),

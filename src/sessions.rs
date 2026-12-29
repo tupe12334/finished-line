@@ -78,7 +78,9 @@ fn row(file: &Path, reply: &str) -> Result<Option<String>, Error> {
                 .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))
     });
     Ok(field("name")
-        .filter(|name| !name.is_empty() && named(reply, name))
+        .filter(|name| {
+            !name.is_empty() && !name.chars().any(char::is_control) && named(reply, name)
+        })
         .zip(id)
         .map(|(name, id)| format!("{name} https://claude.ai/code/{id}")))
 }

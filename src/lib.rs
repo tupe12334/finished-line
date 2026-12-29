@@ -45,8 +45,6 @@ When the list does not have that session, replace <link> with: ";
 const NO_LINK: &str =
     "the session named <name>, no link found (see the session list at https://claude.ai/code)";
 
-const SEARCH_FAILED: &str = "the session named <name>, link search failed (<the reason in plain words>, see the session list at https://claude.ai/code)";
-
 /// Returns the block for a Stop event whose reply lacks the status line.
 /// Returns `None` when this hook has nothing to say about the event.
 ///
@@ -79,10 +77,19 @@ fn message(reply: &str) -> String {
     for e in &errors {
         eprintln!("finished-line: {e}");
     }
+    let mut reasons: Vec<&str> = Vec::new();
+    for e in &errors {
+        if !reasons.contains(&e.reason()) {
+            reasons.push(e.reason());
+        }
+    }
     let no_row = if errors.is_empty() {
-        NO_LINK
+        NO_LINK.to_owned()
     } else {
-        SEARCH_FAILED
+        format!(
+            "the session named <name>, link search failed ({}, see the session list at https://claude.ai/code)",
+            reasons.join("; ")
+        )
     };
     let mut lines = vec![
         format!("{MESSAGE}{no_row}"),
