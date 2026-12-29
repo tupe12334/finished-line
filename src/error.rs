@@ -72,11 +72,11 @@ impl Error {
             Self::SessionFormat { .. } | Self::SessionShape { .. } => {
                 "a session file has a wrong format"
             }
-            Self::Input(_)
-            | Self::Output(_)
-            | Self::State { .. }
-            | Self::Transcript { .. }
-            | Self::TranscriptFormat { .. } => "an internal error",
+            Self::Input(_) => "the hook event could not be read",
+            Self::Output(_) => "the reply could not be written",
+            Self::State { .. } => "the state file could not be used",
+            Self::Transcript { .. } => "the transcript could not be read",
+            Self::TranscriptFormat { .. } => "the transcript has a wrong format",
         }
     }
 
@@ -98,5 +98,46 @@ impl Error {
         Self::SessionShape {
             path: path.to_path_buf(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Error;
+    use std::path::PathBuf;
+
+    #[test]
+    fn each_failed_part_has_its_own_reason() {
+        let io = || std::io::Error::other("x");
+        let json = serde_json::from_str::<u8>("x").unwrap_err();
+        let path = PathBuf::from("p");
+        assert_eq!(
+            Error::Input(String::new()).reason(),
+            "the hook event could not be read"
+        );
+        assert_eq!(
+            Error::Output(io()).reason(),
+            "the reply could not be written"
+        );
+        assert_eq!(
+            Error::State {
+                path: path.clone(),
+                source: io()
+            }
+            .reason(),
+            "the state file could not be used"
+        );
+        assert_eq!(
+            Error::Transcript {
+                path: path.clone(),
+                source: io()
+            }
+            .reason(),
+            "the transcript could not be read"
+        );
+        assert_eq!(
+            Error::TranscriptFormat { path, source: json }.reason(),
+            "the transcript has a wrong format"
+        );
     }
 }
