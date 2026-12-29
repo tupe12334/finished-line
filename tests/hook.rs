@@ -93,7 +93,7 @@ fn gives_the_session_links() {
     );
     assert!(!block.contains("no-link"), "{block}");
     assert!(!block.contains("session_2"), "{block}");
-    assert!(!block.contains("Link search failed"), "{block}");
+    assert!(!block.contains("link search failed"), "{block}");
 }
 
 #[test]
