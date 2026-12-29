@@ -5,14 +5,14 @@ use std::path::{Path, PathBuf};
 /// Why the Stop check did not run or did not reach the agent.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("cannot read the hook event on stdin. Check the hook registration. Cause: {0}")]
+    #[error("cannot read the hook event on stdin. Check the hook registration. Cause: {0}. Code: input-read")]
     Input(String),
-    #[error("cannot write to stdout, so the reply did not reach the agent. Check the hook runner. Cause: {0}")]
+    #[error("cannot write to stdout, so the reply did not reach the agent. Check the hook runner. Cause: {0}. Code: output-write")]
     Output(#[source] std::io::Error),
     #[error("no home directory. Set HOME to an absolute, writable folder. Code: no-home")]
     NoHome,
     #[error(
-        "cannot use the state file {path}. Set XDG_STATE_HOME to a writable folder. Cause: {source}",
+        "cannot use the state file {path}. Set XDG_STATE_HOME to a writable folder. Cause: {source}. Code: state-file",
         path = .path.display()
     )]
     State {
@@ -21,7 +21,7 @@ pub enum Error {
         source: std::io::Error,
     },
     #[error(
-        "cannot read the transcript {path}. Check that the file exists. Cause: {source}",
+        "cannot read the transcript {path}. Check that the file exists. Cause: {source}. Code: transcript-read",
         path = .path.display()
     )]
     Transcript {
@@ -30,7 +30,7 @@ pub enum Error {
         source: std::io::Error,
     },
     #[error(
-        "no line of the transcript {path} is JSON. Check the transcript format. Cause: {source}",
+        "no line of the transcript {path} is JSON. Check the transcript format. Cause: {source}. Code: transcript-format",
         path = .path.display()
     )]
     TranscriptFormat {

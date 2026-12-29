@@ -1,4 +1,7 @@
+use std::path::PathBuf;
+
 use assert_cmd::Command;
+use finished_line::Error;
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -139,6 +142,42 @@ fn keeps_the_turn_over_a_meta_entry() {
     let state = TempDir::new().unwrap();
     let meta = r#"{"type":"user","isMeta":true,"message":{"content":[]}}"#;
     assert!(blocks(&state, &format!("{EDIT}{meta}\n"), "done", &[]));
+}
+
+#[test]
+fn every_error_has_a_code() {
+    let io = || std::io::Error::other("x");
+    let json = || serde_json::from_str::<u8>("x").unwrap_err();
+    let path = PathBuf::from("p");
+    let errors = [
+        Error::Input("x".to_owned()),
+        Error::Output(io()),
+        Error::NoHome,
+        Error::State {
+            path: path.clone(),
+            source: io(),
+        },
+        Error::Transcript {
+            path: path.clone(),
+            source: io(),
+        },
+        Error::TranscriptFormat {
+            path: path.clone(),
+            source: json(),
+        },
+        Error::Sessions {
+            path: path.clone(),
+            source: io(),
+        },
+        Error::SessionFormat {
+            path: path.clone(),
+            source: json(),
+        },
+        Error::SessionShape { path },
+    ];
+    for error in errors {
+        assert!(error.to_string().contains(". Code: "), "{error}");
+    }
 }
 
 #[test]
