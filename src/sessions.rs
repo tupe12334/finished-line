@@ -1,5 +1,6 @@
 //! Finds the claude.ai link of each session on this computer.
 
+use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -7,18 +8,18 @@ use serde_json::Value;
 
 use crate::Error;
 
-/// Returns one `<name> <link>` row per linked session that the reply names, and
-/// what could not be read.
+/// Returns one `<name> <link>` row per session that the reply names, and what
+/// could not be read. A session with no link says so in its row.
 /// One bad file must not hide the links of the other sessions.
 pub(crate) fn links(reply: &str) -> (Vec<String>, Vec<Error>) {
-    let mut rows = Vec::new();
+    let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut errors = Vec::new();
     let Some(home) = std::env::home_dir() else {
-        return (rows, vec![Error::NoHome]);
+        return (Vec::new(), vec![Error::NoHome]);
     };
     let accounts = match read_folder(&home) {
         Ok(accounts) => accounts,
-        Err(e) => return (rows, vec![Error::sessions(&home, e)]),
+        Err(e) => return (Vec::new(), vec![Error::home(&home, e)]),
     };
     for account in accounts {
         let is_account = account.file_name().is_some_and(|name| {
@@ -32,14 +33,22 @@ pub(crate) fn links(reply: &str) -> (Vec<String>, Vec<Error>) {
             if file.extension().is_none_or(|ext| ext != "json") {
                 continue;
             }
-            match row(&file, reply) {
-                Ok(row) => rows.extend(row),
+            match session(&file, reply) {
+                Ok(Some((name, link))) => found.entry(name).or_default().extend(link),
+                Ok(None) => {}
                 Err(e) => errors.push(e),
             }
         }
     }
-    rows.sort();
-    rows.dedup();
+    let mut rows = Vec::new();
+    for (name, mut links) in found {
+        links.sort();
+        links.dedup();
+        if links.is_empty() {
+            links.push("no link found".to_owned());
+        }
+        rows.extend(links.iter().map(|link| format!("{name} {link}")));
+    }
     (rows, errors)
 }
 
@@ -62,27 +71,25 @@ fn read_folder(folder: &Path) -> std::io::Result<Vec<PathBuf>> {
         .collect()
 }
 
-/// Reads one session file. A session that has no link or that the reply does not
-/// name has no row.
-fn row(file: &Path, reply: &str) -> Result<Option<String>, Error> {
+/// Reads the name and the link of one session file, when the reply names it.
+/// `bridgeSessionId` is the public id in the claude.ai link of the session.
+fn session(file: &Path, reply: &str) -> Result<Option<(String, Option<String>)>, Error> {
     let text = std::fs::read_to_string(file).map_err(|e| Error::sessions(file, e))?;
     let session: Value = serde_json::from_str(&text).map_err(|e| Error::session_format(file, e))?;
     if !session.is_object() {
         return Err(Error::session_shape(file));
     }
-    let field = |key| session.get(key).and_then(Value::as_str);
-    let id = field("bridgeSessionId").filter(|id| {
-        !id.is_empty()
-            && id
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))
-    });
-    Ok(field("name")
-        .filter(|name| {
-            !name.is_empty() && !name.chars().any(char::is_control) && named(reply, name)
-        })
-        .zip(id)
-        .map(|(name, id)| format!("{name} https://claude.ai/code/{id}")))
+    let field = |key| session.get(key).and_then(Value::as_str).unwrap_or_default();
+    let (name, id) = (field("name"), field("bridgeSessionId"));
+    if name.is_empty() || !named(reply, name) {
+        return Ok(None);
+    }
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_".contains(c);
+    if name.chars().any(char::is_control) || !id.chars().all(plain) {
+        return Err(Error::session_value(file));
+    }
+    let link = (!id.is_empty()).then(|| format!("https://claude.ai/code/{id}"));
+    Ok(Some((name.to_owned(), link)))
 }
 
 /// True when the reply names the session as a whole word, not inside a longer name.

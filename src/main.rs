@@ -13,7 +13,7 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         // Exit 1 is a non-blocking error: a broken hook must never lock the agent in.
         Err(e) => {
-            eprintln!("finished-line: check skipped, stop allowed: {e}");
+            finished_line::log("error", format!("check skipped, stop allowed: {e}"));
             ExitCode::from(1)
         }
     }

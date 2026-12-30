@@ -17,7 +17,7 @@ use regex::Regex;
 
 use transcript::Turn;
 
-pub use error::Error;
+pub use error::{log, Error};
 
 /// A reply shorter than this, after a turn that changed nothing, is a status
 /// or waiting message.
@@ -38,12 +38,7 @@ End the reply with a Finished line that starts with its status emoji:
 '🔗 Finished: NO, waiting for <link>: <what it must finish>' when only another pull request, issue or session blocks this one, or
 '🙋 Finished: NO, waiting for the owner: <the decision or action>' when only the owner can unblock the work.
 When the remaining work waits only on a subagent, watcher, pull request, issue, session, date or owner, use that emoji, never ❌.
-The <link> is the link of the pull request, issue or session you wait for.
-For a session, use its link from the list below.
-When the list does not have that session, replace <link> with: ";
-
-const NO_LINK: &str =
-    "the session named <name>, no link found (see the session list at https://claude.ai/code)";
+The <link> is the link of the pull request, issue or session you wait for.";
 
 /// Returns the block for a Stop event whose reply lacks the status line.
 /// Returns `None` when this hook has nothing to say about the event.
@@ -71,34 +66,22 @@ pub fn check(event: &HookEvent) -> Result<Option<HookResponse>, Error> {
 }
 
 /// Adds the links of the sessions that the reply names, and each error that
-/// made the list incomplete.
+/// made the list incomplete. A reply about no session gets neither.
 fn message(reply: &str) -> String {
     let (rows, errors) = sessions::links(reply);
     for e in &errors {
-        eprintln!("finished-line: {e}");
+        error::log("warn", e);
     }
-    let mut reasons: Vec<&str> = Vec::new();
-    for e in &errors {
-        if !reasons.contains(&e.reason()) {
-            reasons.push(e.reason());
-        }
+    let mut lines = vec![MESSAGE.to_owned()];
+    if rows.is_empty() && !reply.to_lowercase().contains("session") {
+        return lines.remove(0);
     }
-    let no_row = if errors.is_empty() {
-        NO_LINK.to_owned()
-    } else {
-        format!(
-            "the session named <name>, link search failed ({}, see the session list at https://claude.ai/code)",
-            reasons.join("; ")
-        )
-    };
-    let mut lines = vec![
-        format!("{MESSAGE}{no_row}"),
-        "Links of the sessions that your reply names:".to_owned(),
-    ];
-    if rows.is_empty() {
-        lines.push("none".to_owned());
+    if !rows.is_empty() {
+        lines.push("Links of the sessions that your reply names:".to_owned());
+        lines.extend(rows);
     }
-    lines.extend(rows);
+    lines.extend(error::missing_links(&errors));
+    lines.push(error::NO_LINK.to_owned());
     lines.join("\n")
 }
 

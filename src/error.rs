@@ -2,6 +2,35 @@
 
 use std::path::{Path, PathBuf};
 
+/// Writes one structured line to stderr. Every log line of the hook goes here.
+pub fn log(level: &str, message: impl std::fmt::Display) {
+    eprintln!(
+        "hook=finished-line level={level} message={:?}",
+        message.to_string()
+    );
+}
+
+/// Tells the agent what to write for a session that has no link.
+pub(crate) const NO_LINK: &str = "\
+When that session has no link here, write this in place of <link>, with its name as <name>: \
+the session named <name>, no link found (see your sessions at https://claude.ai/code)";
+
+/// Tells the agent why links are missing, once per reason. `None` with no error.
+pub(crate) fn missing_links(errors: &[Error]) -> Option<String> {
+    let mut reasons: Vec<&str> = Vec::new();
+    for e in errors {
+        if !reasons.contains(&e.reason()) {
+            reasons.push(e.reason());
+        }
+    }
+    (!reasons.is_empty()).then(|| {
+        format!(
+            "Some links can be missing: {}. To fix this, make the sessions folder of each .claude folder in the home folder readable, then try again.",
+            reasons.join("; ")
+        )
+    })
+}
+
 /// Why the Stop check did not run or did not reach the agent.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -12,7 +41,7 @@ pub enum Error {
     #[error("no home directory. Set HOME to an absolute, writable folder. Code: no-home")]
     NoHome,
     #[error(
-        "cannot use the state file {path}. Set XDG_STATE_HOME to a writable folder. Cause: {source}. Code: state-file",
+        "cannot use the state file {path}. Set XDG_STATE_HOME to an absolute, writable folder. Cause: {source}. Code: state-file",
         path = .path.display()
     )]
     State {
@@ -38,6 +67,21 @@ pub enum Error {
         #[source]
         source: serde_json::Error,
     },
+    #[error("skipped {bad} transcript lines that are not JSON. The other lines still count. Cause: {source}. Code: transcript-lines")]
+    TranscriptLines {
+        bad: usize,
+        #[source]
+        source: serde_json::Error,
+    },
+    #[error(
+        "cannot read the home folder {path}. Check its permissions. Cause: {source}. Code: home-read",
+        path = .path.display()
+    )]
+    Home {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     #[error(
         "cannot read the sessions in {path}. Check its permissions. Cause: {source}. Code: sessions-read",
         path = .path.display()
@@ -57,10 +101,15 @@ pub enum Error {
         source: serde_json::Error,
     },
     #[error(
-        "the session file {path} is not a JSON object. Check the session format. Code: session-shape",
+        "the session file {path} is not a JSON object. Check the session format. Cause: the file holds another JSON type. Code: session-shape",
         path = .path.display()
     )]
     SessionShape { path: PathBuf },
+    #[error(
+        "the session file {path} has a name or a bridgeSessionId that cannot be shown. Rename the session. Cause: a character that is not allowed. Code: session-value",
+        path = .path.display()
+    )]
+    SessionValue { path: PathBuf },
 }
 
 impl Error {
@@ -68,15 +117,25 @@ impl Error {
     pub(crate) fn reason(&self) -> &'static str {
         match self {
             Self::NoHome => "no home folder was found",
+            Self::Home { .. } => "the home folder could not be read",
             Self::Sessions { .. } => "a session folder or file could not be read",
-            Self::SessionFormat { .. } | Self::SessionShape { .. } => {
+            Self::SessionFormat { .. } | Self::SessionShape { .. } | Self::SessionValue { .. } => {
                 "a session file has a wrong format"
             }
             Self::Input(_) => "the hook event could not be read",
             Self::Output(_) => "the reply could not be written",
             Self::State { .. } => "the state file could not be used",
             Self::Transcript { .. } => "the transcript could not be read",
-            Self::TranscriptFormat { .. } => "the transcript has a wrong format",
+            Self::TranscriptFormat { .. } | Self::TranscriptLines { .. } => {
+                "the transcript has a wrong format"
+            }
+        }
+    }
+
+    pub(crate) fn home(path: &Path, source: std::io::Error) -> Self {
+        Self::Home {
+            path: path.to_path_buf(),
+            source,
         }
     }
 
@@ -96,6 +155,12 @@ impl Error {
 
     pub(crate) fn session_shape(path: &Path) -> Self {
         Self::SessionShape {
+            path: path.to_path_buf(),
+        }
+    }
+
+    pub(crate) fn session_value(path: &Path) -> Self {
+        Self::SessionValue {
             path: path.to_path_buf(),
         }
     }

@@ -67,14 +67,19 @@ fn needs_the_emoji() {
 #[test]
 fn gives_the_session_links() {
     let state = TempDir::new().unwrap();
+    let no_link =
+        "the session named <name>, no link found (see your sessions at https://claude.ai/code)";
     let block = run(&state, EDIT, "done", &[]);
-    for text in [
-        "waiting for <link>: <what it must finish>",
-        "the session named <name>, no link found (see the session list at https://claude.ai/code)",
-        "Links of the sessions that your reply names:\\nnone",
-    ] {
-        assert!(block.contains(text), "{block}");
-    }
+    assert!(
+        block.contains("waiting for <link>: <what it must finish>"),
+        "{block}"
+    );
+    assert!(!block.contains(no_link), "{block}");
+    assert!(!block.contains("Links of the sessions"), "{block}");
+    assert!(!run(&state, EDIT, "done", &[]).contains("block"));
+    let block = run(&state, EDIT, "I wait for another Session", &[]);
+    assert!(block.contains(no_link), "{block}");
+    assert!(!block.contains("Links of the sessions"), "{block}");
 
     let sessions = state.path().join(".claude-two/sessions");
     std::fs::create_dir_all(&sessions).unwrap();
@@ -91,9 +96,10 @@ fn gives_the_session_links() {
         block.contains("\\nworker https://claude.ai/code/session_1"),
         "{block}"
     );
-    assert!(!block.contains("no-link"), "{block}");
+    assert!(block.contains("\\nno-link no link found"), "{block}");
+    assert!(block.contains(no_link), "{block}");
     assert!(!block.contains("session_2"), "{block}");
-    assert!(!block.contains("link search failed"), "{block}");
+    assert!(!block.contains("Some links can be missing"), "{block}");
 }
 
 #[test]
@@ -107,7 +113,7 @@ fn a_bad_session_file_keeps_the_other_links() {
     let block = run(&state, EDIT, "worker still runs", &[]);
     for text in [
         "worker https://claude.ai/code/session_1",
-        "link search failed (a session file has a wrong format, see the session list at https://claude.ai/code)",
+        "Some links can be missing: a session file has a wrong format.",
     ] {
         assert!(block.contains(text), "{block}");
     }
@@ -122,7 +128,7 @@ fn two_different_errors_give_both_reasons() {
     let sessions = state.path().join(".claude/sessions");
     std::fs::create_dir_all(sessions.join("dir.json")).unwrap();
     std::fs::write(sessions.join("2.json"), "{").unwrap();
-    let block = run(&state, EDIT, "still runs", &[]);
+    let block = run(&state, EDIT, "the session still runs", &[]);
     for reason in [
         "a session folder or file could not be read",
         "a session file has a wrong format",
@@ -138,7 +144,7 @@ fn two_equal_errors_give_one_reason() {
     std::fs::create_dir_all(&sessions).unwrap();
     std::fs::write(sessions.join("1.json"), "{").unwrap();
     std::fs::write(sessions.join("2.json"), "{ ").unwrap();
-    let block = run(&state, EDIT, "still runs", &[]);
+    let block = run(&state, EDIT, "the session still runs", &[]);
     assert_eq!(
         block.matches("a session file has a wrong format").count(),
         1,
@@ -147,14 +153,21 @@ fn two_equal_errors_give_one_reason() {
 }
 
 #[test]
-fn a_session_name_with_a_newline_gives_no_row() {
+fn a_session_value_that_cannot_be_shown_is_an_error() {
     let state = TempDir::new().unwrap();
     let sessions = state.path().join(".claude/sessions");
     std::fs::create_dir_all(&sessions).unwrap();
     let bad = r#"{"name":"bad\nname","bridgeSessionId":"session_9"}"#;
     std::fs::write(sessions.join("1.json"), bad).unwrap();
-    let block = run(&state, EDIT, "bad\nname still runs", &[]);
+    let block = run(&state, EDIT, "the session bad\nname still runs", &[]);
     assert!(!block.contains("session_9"), "{block}");
+    assert!(block.contains("Some links can be missing"), "{block}");
+    let bad = r#"{"name":"worker","bridgeSessionId":"a/b"}"#;
+    std::fs::write(sessions.join("1.json"), bad).unwrap();
+    assert!(!run(&state, EDIT, "done", &[]).contains("block"));
+    let block = run(&state, EDIT, "the session worker still runs", &[]);
+    assert!(!block.contains("a/b"), "{block}");
+    assert!(block.contains("Some links can be missing"), "{block}");
 }
 
 #[test]
@@ -207,6 +220,10 @@ fn every_error_has_a_code() {
             path: path.clone(),
             source: json(),
         },
+        Error::Home {
+            path: path.clone(),
+            source: io(),
+        },
         Error::Sessions {
             path: path.clone(),
             source: io(),
@@ -215,7 +232,8 @@ fn every_error_has_a_code() {
             path: path.clone(),
             source: json(),
         },
-        Error::SessionShape { path },
+        Error::SessionShape { path: path.clone() },
+        Error::SessionValue { path },
     ];
     for error in errors {
         assert!(error.to_string().contains(". Code: "), "{error}");

@@ -72,7 +72,7 @@ impl Turn {
             }),
             Some(source) => {
                 // The last line can be half written, so the rest still counts.
-                eprintln!("finished-line: skipped {bad} transcript lines that are not JSON. Cause: {source}");
+                crate::error::log("warn", Error::TranscriptLines { bad, source });
                 Ok(turn)
             }
             None => Ok(turn),
