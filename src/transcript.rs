@@ -7,25 +7,8 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::Value;
 
-use crate::Error;
+use crate::{shell, Error};
 
-static MUTATING_BASH: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(concat!(
-        r"\bgit\s+(commit|push|merge|rebase|reset)\b",
-        r"|\bgh\s+(pr|issue|release)\s+(create|merge|review|edit|close|comment)\b",
-        r"|\bgh\s+api\b.*(-X\s*(POST|PATCH|PUT|DELETE)|--input|\s-[fF]\s)",
-    ))
-    .expect("valid regex")
-});
-// File writes from Bash: redirects, tee, in-place edits.
-static BASH_WRITE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?:>>?|\btee\s+(?:-a\s+)?)\s*([^\s&|;<>()]+)|\b(?:sed|perl)\s+-\w*i")
-        .expect("valid regex")
-});
-// Devices, temp folders and $VARIABLE targets are scratch, not changes.
-static SCRATCH: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?:/dev/|\$|&|\d|/tmp|/private/tmp|/var/folders)").expect("valid regex")
-});
 static MUTATING_MCP: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)send|create|update|delete|merge|transition|add_|edit|write|post")
         .expect("valid regex")
@@ -106,15 +89,7 @@ impl Turn {
 fn mutates(block: &Value) -> bool {
     match block["name"].as_str().unwrap_or("") {
         "Edit" | "Write" | "NotebookEdit" => true,
-        "Bash" => {
-            let command = block["input"]["command"].as_str().unwrap_or("");
-            MUTATING_BASH.is_match(command)
-                || BASH_WRITE.captures_iter(command).any(|c| {
-                    c.get(1).is_none_or(|target| {
-                        !SCRATCH.is_match(target.as_str().trim_start_matches(['"', '\'']))
-                    })
-                })
-        }
+        "Bash" => shell::changes(block["input"]["command"].as_str().unwrap_or("")),
         name => {
             name.starts_with("mcp__")
                 && MUTATING_MCP.is_match(name.rsplit("__").next().unwrap_or(name))
