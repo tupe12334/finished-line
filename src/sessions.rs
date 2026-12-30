@@ -85,11 +85,24 @@ fn session(file: &Path, reply: &str) -> Result<Option<(String, Option<String>)>,
         return Ok(None);
     }
     let plain = |c: char| c.is_ascii_alphanumeric() || "-_".contains(c);
-    if name.chars().any(char::is_control) || !id.chars().all(plain) {
+    if !id.chars().all(plain) {
         return Err(Error::session_value(file));
     }
     let link = (!id.is_empty()).then(|| format!("https://claude.ai/code/{id}"));
-    Ok(Some((name.to_owned(), link)))
+    Ok(Some((shown(name), link)))
+}
+
+/// The name as a reader sees it: control characters are escaped, so a row stays one line.
+fn shown(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if c.is_control() {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// True when the reply names the session as a whole word, not inside a longer name.

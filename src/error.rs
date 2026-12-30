@@ -15,20 +15,16 @@ pub(crate) const NO_LINK: &str = "\
 When that session has no link here, write this in place of <link>, with its name as <name>: \
 the session named <name>, no link found (see your sessions at https://claude.ai/code)";
 
-/// Tells the agent why links are missing, once per reason. `None` with no error.
+/// Tells the agent why links are missing, once per reason, each with its own fix. `None` with no error.
 pub(crate) fn missing_links(errors: &[Error]) -> Option<String> {
-    let mut reasons: Vec<&str> = Vec::new();
+    let mut causes: Vec<String> = Vec::new();
     for e in errors {
-        if !reasons.contains(&e.reason()) {
-            reasons.push(e.reason());
+        let cause = format!("{}. To fix this, {}", e.reason(), e.fix());
+        if !causes.contains(&cause) {
+            causes.push(cause);
         }
     }
-    (!reasons.is_empty()).then(|| {
-        format!(
-            "Some links can be missing: {}. To fix this, make the sessions folder of each .claude folder in the home folder readable, then try again.",
-            reasons.join("; ")
-        )
-    })
+    (!causes.is_empty()).then(|| format!("Some links can be missing. {}", causes.join(" ")))
 }
 
 /// Why the Stop check did not run or did not reach the agent.
@@ -106,7 +102,7 @@ pub enum Error {
     )]
     SessionShape { path: PathBuf },
     #[error(
-        "the session file {path} has a name or a bridgeSessionId that cannot be shown. Rename the session. Cause: a character that is not allowed. Code: session-value",
+        "the session file {path} has a bridgeSessionId that cannot form a link. Cause: the bridgeSessionId holds a character other than a letter, digit, - or _. Code: session-value",
         path = .path.display()
     )]
     SessionValue { path: PathBuf },
@@ -119,9 +115,10 @@ impl Error {
             Self::NoHome => "no home folder was found",
             Self::Home { .. } => "the home folder could not be read",
             Self::Sessions { .. } => "a session folder or file could not be read",
-            Self::SessionFormat { .. } | Self::SessionShape { .. } | Self::SessionValue { .. } => {
+            Self::SessionFormat { .. } | Self::SessionShape { .. } => {
                 "a session file has a wrong format"
             }
+            Self::SessionValue { .. } => "a session id cannot form a link",
             Self::Input(_) => "the hook event could not be read",
             Self::Output(_) => "the reply could not be written",
             Self::State { .. } => "the state file could not be used",
@@ -129,6 +126,24 @@ impl Error {
             Self::TranscriptFormat { .. } | Self::TranscriptLines { .. } => {
                 "the transcript has a wrong format"
             }
+        }
+    }
+
+    /// What the reader must do about the reason. One sentence, no path.
+    pub(crate) fn fix(&self) -> &'static str {
+        match self {
+            Self::NoHome => "set HOME to an absolute, writable folder.",
+            Self::Home { .. } => "check the permissions of the home folder.",
+            Self::Sessions { .. } => {
+                "make the sessions folder of each .claude folder in the home folder readable, then try again."
+            }
+            Self::SessionFormat { .. } | Self::SessionShape { .. } => {
+                "check the format of the session file."
+            }
+            Self::SessionValue { .. } => {
+                "the link of that session is left out. Report the session id format to the finished-line maintainers."
+            }
+            _ => "check the hook log for the cause.",
         }
     }
 
@@ -201,8 +216,16 @@ mod tests {
             "the transcript could not be read"
         );
         assert_eq!(
-            Error::TranscriptFormat { path, source: json }.reason(),
+            Error::TranscriptFormat {
+                path: path.clone(),
+                source: json
+            }
+            .reason(),
             "the transcript has a wrong format"
+        );
+        assert_eq!(
+            Error::SessionValue { path }.reason(),
+            "a session id cannot form a link"
         );
     }
 }

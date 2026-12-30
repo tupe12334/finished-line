@@ -113,7 +113,7 @@ fn a_bad_session_file_keeps_the_other_links() {
     let block = run(&state, EDIT, "worker still runs", &[]);
     for text in [
         "worker https://claude.ai/code/session_1",
-        "Some links can be missing: a session file has a wrong format.",
+        "Some links can be missing. a session file has a wrong format. To fix this, check the format of the session file.",
     ] {
         assert!(block.contains(text), "{block}");
     }
@@ -153,19 +153,30 @@ fn two_equal_errors_give_one_reason() {
 }
 
 #[test]
-fn a_session_value_that_cannot_be_shown_is_an_error() {
+fn a_session_name_with_a_control_character_is_shown_escaped() {
     let state = TempDir::new().unwrap();
     let sessions = state.path().join(".claude/sessions");
     std::fs::create_dir_all(&sessions).unwrap();
     let bad = r#"{"name":"bad\nname","bridgeSessionId":"session_9"}"#;
     std::fs::write(sessions.join("1.json"), bad).unwrap();
     let block = run(&state, EDIT, "the session bad\nname still runs", &[]);
-    assert!(!block.contains("session_9"), "{block}");
-    assert!(block.contains("Some links can be missing"), "{block}");
+    // The block JSON escapes the backslash, so the escaped name shows as two.
+    assert!(
+        block.contains("bad\\\\nname https://claude.ai/code/session_9"),
+        "{block}"
+    );
+    assert!(!block.contains("Some links can be missing"), "{block}");
+}
+
+#[test]
+fn a_session_id_that_cannot_form_a_link_is_an_error() {
+    let state = TempDir::new().unwrap();
+    let sessions = state.path().join(".claude/sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
     let bad = r#"{"name":"worker","bridgeSessionId":"a/b"}"#;
     std::fs::write(sessions.join("1.json"), bad).unwrap();
-    assert!(!run(&state, EDIT, "done", &[]).contains("block"));
     let block = run(&state, EDIT, "the session worker still runs", &[]);
+    assert!(block.contains(r#""decision":"block""#), "{block}");
     assert!(!block.contains("a/b"), "{block}");
     assert!(block.contains("Some links can be missing"), "{block}");
 }
