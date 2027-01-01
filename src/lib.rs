@@ -6,6 +6,7 @@
 
 mod error;
 mod marker;
+mod shell;
 mod transcript;
 
 use std::path::Path;
