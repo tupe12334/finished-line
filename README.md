@@ -10,10 +10,10 @@ starts with a status emoji.
 | 📅 | Only date-blocked work remains |
 | 🤖 | A background subagent still runs |
 | 👀 | A background watcher still runs |
-| 🔗 | Another pull request, issue or session blocks this one |
+| 🔗 | Another pull request, issue or session blocks this work |
 | 🙋 | Waits for the owner |
 
-The 🔗 line holds the link of what it waits for; a session link has the form `https://claude.ai/code/session_<id>`.
+The 🔗 line holds the link of what it waits for; a session link has the form `https://claude.ai/code/session_<id>`. When a session has no such link, give its name and say that it has no link.
 
 A turn with no tool call passes. A reply under four lines also passes when the
 turn changed nothing. The stop after a block always passes.
