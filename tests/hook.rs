@@ -65,7 +65,7 @@ fn asks_for_a_link_in_the_waiting_line() {
     let state = TempDir::new().unwrap();
     let stdout = run(&state, EDIT, "done", &[]);
     assert!(
-        stdout.contains("waiting for <GitHub PR or issue link>"),
+        stdout.contains("waiting for <GitHub PR, issue or Claude session link>"),
         "{stdout}"
     );
     assert!(!stdout.contains("session <name>"), "{stdout}");
