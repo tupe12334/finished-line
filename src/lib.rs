@@ -34,9 +34,9 @@ End the reply with a Finished line that starts with its status emoji:
 '📅 Finished: stop here, <task> scheduled for <date>' when only date-blocked work remains, or
 '🤖 Finished: NO, subagent still <doing what>' while a background subagent runs, or
 '👀 Finished: NO, monitoring <what> (<how often>, until <when>)' while a background watcher runs, or
-'🔗 Finished: NO, waiting for <GitHub PR or issue link>: <what it must finish>' when only another pull request or issue blocks this one, or
+'🔗 Finished: NO, waiting for <GitHub PR, issue or Claude session link>: <what it must finish>' when only another pull request, issue or session blocks this one, or
 '🙋 Finished: NO, waiting for the owner: <the decision or action>' when only the owner can unblock the work.
-When the remaining work waits only on a subagent, watcher, pull request or issue, date or owner, use that emoji, never ❌.";
+When the remaining work waits only on a subagent, watcher, pull request, issue, session, date or owner, use that emoji, never ❌.";
 
 /// Returns the block for a Stop event whose reply lacks the status line.
 /// Returns `None` when this hook has nothing to say about the event.
